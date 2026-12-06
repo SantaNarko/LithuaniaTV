@@ -1,245 +1,144 @@
 import React, { useState, useEffect, useRef } from 'react';
 import './App.css';
 
-const App = () => {
-  const [channels, setChannels] = useState([]);
-  const [selectedChannel, setSelectedChannel] = useState(null);
-  const [currentProgram, setCurrentProgram] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
-  const videoRef = useRef(null);
+// Public Lithuanian TV and radio streams (HLS). Some may be geo-blocked or restricted by the broadcaster.
+// UI language: Lithuanian if the browser is set to Lithuanian, otherwise English.
+const LT = (navigator.language || '').toLowerCase().startsWith('lt');
+const T = LT ? {
+  pick: 'Pasirink kanalą…', connecting: (n) => 'Jungiamasi prie ' + n + '…',
+  failed: (n) => 'Nepavyko paleisti „' + n + '“. Kanalas gali būti su geoblokais ar apribojimais. Pabandyk kitą.',
+  noHls: 'Tavo naršyklė nepalaiko HLS.', channels: 'Kanalai', TV: 'Televizija', Radio: 'Radijas',
+  note: 'Dalis kanalų gali neveikti dėl transliuotojų apribojimų (geoblokas, DRM). Geriausiai veikia iš Lietuvos. LRT — vieši, nemokami srautai.',
+} : {
+  pick: 'Choose a channel…', connecting: (n) => 'Connecting to ' + n + '…',
+  failed: (n) => 'Could not play "' + n + '". The channel may be geo-blocked or restricted. Try another one.',
+  noHls: 'Your browser does not support HLS.', channels: 'Channels', TV: 'Television', Radio: 'Radio',
+  note: 'Some channels may not work because of broadcaster restrictions (geo-blocking, DRM). Works best from Lithuania. LRT streams are public and free.',
+};
+const CHANNELS = [
+  { g: 'TV', name: 'LRT televizija', icon: '📺', desc: LT ? 'Nacionalinis transliuotojas' : 'National broadcaster', url: 'https://stream-syncwords.lrt.lt/out/v1/channel-group-lrt-portal-prod-01/channel-lrt-portal-prod-01/endpoint-lrt-portal-prod-01/index.m3u8' },
+  { g: 'TV', name: 'LRT Plius', icon: '🎭', desc: LT ? 'Kultūra ir sportas' : 'Culture and sport', url: 'https://stream-live.lrt.lt/plius/master.m3u8' },
+  { g: 'TV', name: 'LRT Lituanica', icon: '🌍', desc: LT ? 'Lietuviams pasaulyje' : 'For Lithuanians abroad', url: 'https://stream-live.lrt.lt/lituanica/master.m3u8' },
+  { g: 'TV', name: 'Delfi TV', icon: '📰', desc: LT ? 'Naujienų portalas' : 'News portal', url: 'https://s1.dcdn.lt/live/televizija/playlist.m3u8' },
+  { g: 'TV', name: 'Lietuvos Rytas TV', icon: '🗞️', desc: LT ? 'Žinios ir laidos' : 'News and shows', url: 'https://live.lietuvosryto.tv/live/hls/eteris.m3u8' },
+  { g: 'TV', name: 'M-1', icon: '🎵', desc: LT ? 'Muzikinis kanalas' : 'Music channel', url: 'https://m-1.data.lt/m-1/smil:m-1.smil/playlist.m3u8' },
+  { g: 'Radio', name: 'LRT Radijas', icon: '📻', desc: LT ? 'Pirmoji programa' : 'Main radio station', url: 'https://stream-live.lrt.lt/radijas/master.m3u8' },
+  { g: 'Radio', name: 'LRT Klasika', icon: '🎼', desc: LT ? 'Klasikinė muzika' : 'Classical music', url: 'https://stream-live.lrt.lt/klasika/master.m3u8' },
+  { g: 'Radio', name: 'LRT Opus', icon: '🎧', desc: LT ? 'Alternatyva' : 'Alternative music', url: 'https://stream-live.lrt.lt/opus/master.m3u8' },
+  { g: 'Radio', name: 'Power Hit Radio', icon: '⚡', desc: LT ? 'Populiari muzika' : 'Pop hits', url: 'https://cdnlb.tvplayhome.lt/live/eds/PWR_LTU_Live/GO3_LIVE_HLS/PWR_LTU_Live.m3u8' },
+];
 
-  const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const C = {
+  page: { minHeight: '100dvh', background: '#0b0f17', color: '#eaf0f7', fontFamily: '-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif' },
+  wrap: { maxWidth: 1200, margin: '0 auto', padding: '0 16px 30px' },
+  header: { display: 'flex', alignItems: 'center', gap: 12, padding: '16px 2px 12px' },
+  flag: { width: 38, height: 38, borderRadius: 10, overflow: 'hidden', display: 'flex', flexDirection: 'column' },
+  layout: { display: 'grid', gridTemplateColumns: '1fr', gap: 16 },
+  player: { background: '#000', borderRadius: 16, overflow: 'hidden', boxShadow: '0 20px 50px rgba(0,0,0,.5)', position: 'relative' },
+  ratio: { position: 'relative', width: '100%', aspectRatio: '16/9', background: '#000' },
+  video: { position: 'absolute', inset: 0, width: '100%', height: '100%', background: '#000' },
+  overlay: { position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 20, background: 'radial-gradient(circle at 50% 40%,rgba(30,40,60,.6),rgba(0,0,0,.85))' },
+  list: { background: 'rgba(22,30,45,.85)', border: '1px solid rgba(255,255,255,.09)', borderRadius: 16, padding: 12, height: 'fit-content' },
+  ch: (on) => ({ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 12px', borderRadius: 12, width: '100%', textAlign: 'left', marginBottom: 4, cursor: 'pointer', color: '#eaf0f7', background: on ? 'rgba(255,176,32,.14)' : 'transparent', border: on ? '2px solid rgba(255,176,32,.5)' : '2px solid transparent' }),
+  ci: { width: 40, height: 40, borderRadius: 10, background: '#111826', display: 'grid', placeItems: 'center', fontSize: 20, flexShrink: 0 },
+};
+
+function App() {
+  const videoRef = useRef(null);
+  const hlsRef = useRef(null);
+  const [current, setCurrent] = useState(-1);
+  const [status, setStatus] = useState(T.pick);
+  const [loading, setLoading] = useState(false);
+  const [clock, setClock] = useState('');
+  const [wide, setWide] = useState(window.innerWidth >= 860);
 
   useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth <= 768);
-    };
-    
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    
-    fetchChannels();
-    
-    return () => window.removeEventListener('resize', checkMobile);
+    const t = setInterval(() => setClock(new Date().toLocaleTimeString(LT ? 'lt-LT' : undefined)), 1000);
+    const r = () => setWide(window.innerWidth >= 860);
+    window.addEventListener('resize', r);
+    return () => { clearInterval(t); window.removeEventListener('resize', r); };
   }, []);
 
-  const fetchChannels = async () => {
-    try {
-      const response = await fetch(`${BACKEND_URL}/api/channels`);
-      const data = await response.json();
-      setChannels(data.channels);
-      if (data.channels.length > 0) {
-        setSelectedChannel(data.channels[0]);
-      }
-      setIsLoading(false);
-    } catch (error) {
-      console.error('Error fetching channels:', error);
-      setIsLoading(false);
-    }
+  const play = (i) => {
+    const ch = CHANNELS[i];
+    setCurrent(i); setLoading(true); setStatus(T.connecting(ch.name));
+    const video = videoRef.current;
+    if (hlsRef.current) { hlsRef.current.destroy(); hlsRef.current = null; }
+    video.removeAttribute('src'); video.load();
+    const onErr = () => { setLoading(false); setStatus(T.failed(ch.name)); };
+    const Hls = window.Hls;
+    if (Hls && Hls.isSupported()) {
+      const hls = new Hls({ maxBufferLength: 20 });
+      hlsRef.current = hls;
+      hls.loadSource(ch.url); hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => { setLoading(false); setStatus(''); video.play().catch(() => {}); });
+      hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) onErr(); });
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = ch.url;
+      video.addEventListener('loadedmetadata', () => { setLoading(false); setStatus(''); video.play().catch(() => {}); }, { once: true });
+      video.addEventListener('error', onErr, { once: true });
+    } else { setLoading(false); setStatus(T.noHls); }
   };
 
-  const handleChannelSelect = async (channel) => {
-    setSelectedChannel(channel);
-    setIsPlaying(false);
-    
-    // Fetch current program for the channel
-    try {
-      const response = await fetch(`${BACKEND_URL}/api/channels/${channel.id}/programs`);
-      const data = await response.json();
-      if (data.programs.length > 0) {
-        setCurrentProgram(data.programs[0]);
-      }
-    } catch (error) {
-      console.error('Error fetching programs:', error);
-    }
-  };
-
-  const handlePlay = () => {
-    if (videoRef.current) {
-      if (isPlaying) {
-        videoRef.current.pause();
-      } else {
-        videoRef.current.play().catch(e => {
-          console.log('Autoplay prevented:', e);
-        });
-      }
-      setIsPlaying(!isPlaying);
-    }
-  };
-
-  const formatStreamUrl = (url) => {
-    // For demo purposes, using a sample video stream
-    // In production, you would use the actual streaming URLs from LRT/LNK
-    return 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4';
-  };
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-900 to-indigo-900 flex items-center justify-center">
-        <div className="text-white text-xl flex items-center space-x-3">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white"></div>
-          <span>Loading Lithuanian TV...</span>
-        </div>
-      </div>
-    );
-  }
+  const ch = current >= 0 ? CHANNELS[current] : null;
+  let lastG = null;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-900 to-indigo-900">
-      {/* Header */}
-      <header className="bg-black/20 backdrop-blur-sm border-b border-white/10">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 bg-gradient-to-r from-yellow-400 to-red-500 rounded-lg flex items-center justify-center">
-                <span className="text-white font-bold text-lg">LT</span>
-              </div>
-              <h1 className="text-white text-2xl font-bold">Lithuanian TV</h1>
-            </div>
-            <div className="text-white/80 text-sm">
-              <span className="hidden sm:inline">🔴 LIVE • </span>
-              {new Date().toLocaleTimeString()}
-            </div>
-          </div>
+    <div style={C.page}>
+      <div style={C.wrap}>
+        <div style={C.header}>
+          <div style={C.flag}><div style={{ flex: 1, background: '#fdb913' }} /><div style={{ flex: 1, background: '#006a44' }} /><div style={{ flex: 1, background: '#c1272d' }} /></div>
+          <h1 style={{ flex: 1, fontSize: 20, fontWeight: 800 }}>Lithuania TV</h1>
+          <div style={{ fontSize: 13, color: '#90a0b5' }}>{clock}</div>
         </div>
-      </header>
-
-      <div className={`container mx-auto px-4 py-6 ${isMobile ? 'space-y-6' : 'grid grid-cols-4 gap-6'}`}>
-        {/* Main Video Player */}
-        <div className={`${isMobile ? 'order-1' : 'col-span-3'} space-y-4`}>
-          <div className="bg-black rounded-xl overflow-hidden shadow-2xl">
-            <div className="aspect-video relative">
-              <video
-                ref={videoRef}
-                className="w-full h-full object-cover"
-                poster="https://images.unsplash.com/photo-1597432683665-4988f859868f?w=800"
-                controls
-                onPlay={() => setIsPlaying(true)}
-                onPause={() => setIsPlaying(false)}
-              >
-                {selectedChannel && (
-                  <source src={formatStreamUrl(selectedChannel.stream_url)} type="video/mp4" />
+        <div style={{ ...C.layout, gridTemplateColumns: wide ? '1fr 320px' : '1fr' }}>
+          <div>
+            <div style={C.player}>
+              <div style={C.ratio}>
+                <video ref={videoRef} style={C.video} controls autoPlay playsInline />
+                {(status || loading) && (
+                  <div style={C.overlay}>
+                    {loading && <div className="spin" />}
+                    <div style={{ fontSize: 14, color: '#90a0b5', maxWidth: 360, lineHeight: 1.5 }}>{status}</div>
+                  </div>
                 )}
-                Your browser does not support the video tag.
-              </video>
-              
-              {!isPlaying && (
-                <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                  <button
-                    onClick={handlePlay}
-                    className="bg-white/20 hover:bg-white/30 rounded-full p-6 transition-all duration-200 backdrop-blur-sm"
-                  >
-                    <svg className="w-16 h-16 text-white" fill="currentColor" viewBox="0 0 24 24">
-                      <path d="M8 5v14l11-7z"/>
-                    </svg>
-                  </button>
-                </div>
-              )}
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12, padding: '0 4px' }}>
+              <div style={{ ...C.ci, width: 52, height: 52, fontSize: 24 }}>{ch ? ch.icon : '📺'}</div>
+              <div style={{ flex: 1 }}>
+                <b style={{ fontSize: 18 }}>{ch ? ch.name : '—'}</b>
+                <div style={{ fontSize: 13, color: '#90a0b5' }}>{ch ? ch.desc : ''}</div>
+              </div>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#e23c3c', color: '#fff', fontSize: 12, fontWeight: 700, padding: '5px 11px', borderRadius: 20 }}>● LIVE</span>
             </div>
           </div>
-
-          {/* Current Channel Info */}
-          {selectedChannel && (
-            <div className="bg-white/10 backdrop-blur-sm rounded-xl p-6 text-white">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center space-x-4">
-                  <img 
-                    src={selectedChannel.logo} 
-                    alt={selectedChannel.name}
-                    className="w-16 h-16 rounded-lg object-cover"
-                  />
-                  <div>
-                    <h2 className="text-2xl font-bold">{selectedChannel.name}</h2>
-                    <p className="text-white/80">{selectedChannel.description}</p>
-                  </div>
-                </div>
-                <span className="bg-red-500 px-3 py-1 rounded-full text-sm font-medium">
-                  🔴 LIVE
-                </span>
-              </div>
-              
-              {currentProgram && (
-                <div className="border-t border-white/20 pt-4">
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <h3 className="font-semibold text-lg">{currentProgram.title}</h3>
-                      <p className="text-white/80 text-sm">{currentProgram.description}</p>
-                    </div>
-                    <div className="text-right text-sm text-white/80">
-                      <div>{currentProgram.start_time} - {currentProgram.end_time}</div>
-                      <div className="text-xs">{currentProgram.genre}</div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Channel List */}
-        <div className={`${isMobile ? 'order-2' : 'col-span-1'}`}>
-          <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4">
-            <h3 className="text-white text-lg font-semibold mb-4 flex items-center">
-              <span className="mr-2">📺</span>
-              Channels
-            </h3>
-            
-            <div className="space-y-2">
-              {channels.map((channel) => (
-                <button
-                  key={channel.id}
-                  onClick={() => handleChannelSelect(channel)}
-                  className={`w-full p-3 rounded-lg transition-all duration-200 text-left ${
-                    selectedChannel?.id === channel.id
-                      ? 'bg-blue-500/30 border-2 border-blue-400'
-                      : 'bg-white/5 hover:bg-white/10 border-2 border-transparent'
-                  }`}
-                >
-                  <div className="flex items-center space-x-3">
-                    <img 
-                      src={channel.logo} 
-                      alt={channel.name}
-                      className="w-10 h-10 rounded-lg object-cover"
-                    />
-                    <div className="flex-1">
-                      <div className="text-white font-medium">{channel.name}</div>
-                      <div className="text-white/60 text-xs">{channel.category}</div>
-                    </div>
-                    {channel.is_live && (
-                      <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
-                    )}
-                  </div>
-                </button>
-              ))}
-            </div>
-
-            {/* Instructions */}
-            <div className="mt-6 p-4 bg-yellow-500/20 rounded-lg">
-              <h4 className="text-yellow-300 font-medium text-sm mb-2">📱 How to watch:</h4>
-              <ul className="text-yellow-200/80 text-xs space-y-1">
-                <li>• Select a channel from the list</li>
-                <li>• Click play to start streaming</li>
-                <li>• Works on phone and TV!</li>
-                <li>• Swipe for mobile navigation</li>
-              </ul>
+          <div style={C.list}>
+            <h2 style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.3, color: '#90a0b5', fontWeight: 700, margin: '6px 6px 10px' }}>📺 {T.channels}</h2>
+            {CHANNELS.map((c, i) => {
+              const head = c.g !== lastG ? (lastG = c.g) : null;
+              return (
+                <React.Fragment key={i}>
+                  {head && <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: '#90a0b5', margin: '12px 6px 6px', fontWeight: 700 }}>{T[c.g]}</div>}
+                  <button style={C.ch(i === current)} onClick={() => play(i)}>
+                    <span style={C.ci}>{c.icon}</span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <b style={{ fontSize: 14.5, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</b>
+                      <span style={{ fontSize: 11.5, color: '#90a0b5' }}>{c.desc}</span>
+                    </span>
+                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#2fcf6b' }} />
+                  </button>
+                </React.Fragment>
+              );
+            })}
+            <div style={{ fontSize: 11.5, color: '#90a0b5', lineHeight: 1.5, marginTop: 10, padding: 10, background: 'rgba(255,176,32,.08)', borderRadius: 10 }}>
+              {T.note}
             </div>
           </div>
         </div>
       </div>
-
-      {/* Footer */}
-      <footer className="bg-black/20 backdrop-blur-sm border-t border-white/10 mt-12">
-        <div className="container mx-auto px-4 py-6">
-          <div className="text-center text-white/60 text-sm">
-            <p>🇱🇹 Lithuanian TV Streaming • Personal Use • {new Date().getFullYear()}</p>
-            <p className="mt-2 text-xs">Official streams from LRT and LNK broadcasters</p>
-          </div>
-        </div>
-      </footer>
     </div>
   );
-};
+}
 
 export default App;

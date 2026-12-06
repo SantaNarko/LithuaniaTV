@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Lithuania TV</title>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+<style>
+  :root{--bg:#0b0f17;--bg2:#111826;--panel:rgba(22,30,45,.85);--border:rgba(255,255,255,.09);
+    --txt:#eaf0f7;--muted:#90a0b5;--accent:#ffb020;--red:#e23c3c;--green:#2fcf6b}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+  button{font-family:inherit;color:inherit;cursor:pointer;border:none;background:none}
+  .app{max-width:1200px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
+  header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;
+    padding:calc(env(safe-area-inset-top) + 14px) 18px 12px;background:linear-gradient(180deg,var(--bg),transparent)}
+  .brand{display:flex;align-items:center;gap:10px;flex:1}
+  .brand .flag{width:38px;height:38px;border-radius:10px;overflow:hidden;display:flex;flex-direction:column;flex-shrink:0}
+  .brand .flag i{flex:1}.flag .y{background:#fdb913}.flag .g{background:#006a44}.flag .r{background:#c1272d}
+  .brand h1{font-size:20px;font-weight:800;letter-spacing:-.4px}
+  .clock{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .layout{flex:1;display:grid;grid-template-columns:1fr;gap:16px;padding:0 16px 30px}
+  @media(min-width:860px){.layout{grid-template-columns:1fr 320px}}
+  .player-wrap{background:#000;border-radius:16px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.5);position:relative}
+  .ratio{position:relative;width:100%;aspect-ratio:16/9;background:#000}
+  video{position:absolute;inset:0;width:100%;height:100%;background:#000}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+    background:radial-gradient(circle at 50% 40%,rgba(30,40,60,.6),rgba(0,0,0,.85));text-align:center;padding:20px}
+  .overlay.hidden{display:none}
+  .overlay .st{font-size:14px;color:var(--muted);max-width:360px;line-height:1.5}
+  .overlay .spin{width:34px;height:34px;border:3px solid rgba(255,255,255,.2);border-top-color:var(--accent);border-radius:50%;animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .now{display:flex;align-items:center;gap:12px;margin-top:12px;padding:0 4px}
+  .now .lg{width:52px;height:52px;border-radius:12px;background:var(--panel);border:1px solid var(--border);display:grid;place-items:center;font-size:24px;flex-shrink:0}
+  .now .nm{flex:1}
+  .now .nm b{font-size:18px;font-weight:700;display:block}
+  .now .nm span{font-size:13px;color:var(--muted)}
+  .live{display:inline-flex;align-items:center;gap:6px;background:var(--red);color:#fff;font-size:12px;font-weight:700;padding:5px 11px;border-radius:20px}
+  .live .d{width:7px;height:7px;border-radius:50%;background:#fff;animation:pulse 1.4s infinite}
+  @keyframes pulse{50%{opacity:.3}}
+  .list{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:12px;backdrop-filter:blur(12px);height:fit-content}
+  .list h2{font-size:12px;text-transform:uppercase;letter-spacing:1.3px;color:var(--muted);font-weight:700;margin:6px 6px 10px}
+  .ch{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;width:100%;text-align:left;margin-bottom:4px;border:2px solid transparent}
+  .ch:hover{background:rgba(255,255,255,.05)}
+  .ch.on{background:rgba(255,176,32,.14);border-color:rgba(255,176,32,.5)}
+  .ch .ci{width:40px;height:40px;border-radius:10px;background:var(--bg2);display:grid;place-items:center;font-size:20px;flex-shrink:0}
+  .ch .cn{flex:1;min-width:0}
+  .ch .cn b{font-size:14.5px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ch .cn span{font-size:11.5px;color:var(--muted)}
+  .ch .dot{width:8px;height:8px;border-radius:50%;background:var(--green);flex-shrink:0}
+  .note{font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:10px;padding:10px;background:rgba(255,176,32,.08);border-radius:10px}
+  .group{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:12px 6px 6px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="flag"><i class="y"></i><i class="g"></i><i class="r"></i></div>
+      <h1>Lithuania TV</h1>
+    </div>
+    <div class="clock" id="clock"></div>
+  </header>
+  <div class="layout">
+    <div>
+      <div class="player-wrap">
+        <div class="ratio">
+          <video id="video" controls autoplay playsinline></video>
+          <div class="overlay" id="overlay">
+            <div class="spin" id="spin"></div>
+            <div class="st" id="status"></div>
+          </div>
+        </div>
+      </div>
+      <div class="now">
+        <div class="lg" id="nowIcon">📺</div>
+        <div class="nm"><b id="nowName">—</b><span id="nowDesc"></span></div>
+        <span class="live"><span class="d"></span>LIVE</span>
+      </div>
+    </div>
+    <div class="list">
+      <h2 id="chTitle">📺 Channels</h2>
+      <div id="channels"></div>
+      <div class="note" id="note"></div>
+    </div>
+  </div>
+</div>
+<script>
+// UI language: Lithuanian if the browser is set to Lithuanian, otherwise English.
+const LT=(navigator.language||'').toLowerCase().startsWith('lt');
+const T=LT?{pick:'Pasirink kanalą…',connecting:n=>'Jungiamasi prie '+n+'…',failed:n=>'Nepavyko paleisti „'+n+'“. Kanalas gali būti su geoblokais ar apribojimais. Pabandyk kitą.',noHls:'Tavo naršyklė nepalaiko HLS.',channels:'Kanalai',TV:'Televizija',Radio:'Radijas',note:'Dalis kanalų gali neveikti dėl transliuotojų apribojimų (geoblokas, DRM). Geriausiai veikia iš Lietuvos. LRT — vieši, nemokami srautai.'}
+:{pick:'Choose a channel…',connecting:n=>'Connecting to '+n+'…',failed:n=>'Could not play "'+n+'". The channel may be geo-blocked or restricted. Try another one.',noHls:'Your browser does not support HLS.',channels:'Channels',TV:'Television',Radio:'Radio',note:'Some channels may not work because of broadcaster restrictions (geo-blocking, DRM). Works best from Lithuania. LRT streams are public and free.'};
+const CHANNELS=[
+  {g:'TV',name:'LRT televizija',icon:'📺',desc:LT?'Nacionalinis transliuotojas':'National broadcaster',url:'https://stream-syncwords.lrt.lt/out/v1/channel-group-lrt-portal-prod-01/channel-lrt-portal-prod-01/endpoint-lrt-portal-prod-01/index.m3u8'},
+  {g:'TV',name:'LRT Plius',icon:'🎭',desc:LT?'Kultūra ir sportas':'Culture and sport',url:'https://stream-live.lrt.lt/plius/master.m3u8'},
+  {g:'TV',name:'LRT Lituanica',icon:'🌍',desc:LT?'Lietuviams pasaulyje':'For Lithuanians abroad',url:'https://stream-live.lrt.lt/lituanica/master.m3u8'},
+  {g:'TV',name:'Delfi TV',icon:'📰',desc:LT?'Naujienų portalas':'News portal',url:'https://s1.dcdn.lt/live/televizija/playlist.m3u8'},
+  {g:'TV',name:'Lietuvos Rytas TV',icon:'🗞️',desc:LT?'Žinios ir laidos':'News and shows',url:'https://live.lietuvosryto.tv/live/hls/eteris.m3u8'},
+  {g:'TV',name:'M-1',icon:'🎵',desc:LT?'Muzikinis kanalas':'Music channel',url:'https://m-1.data.lt/m-1/smil:m-1.smil/playlist.m3u8'},
+  {g:'Radio',name:'LRT Radijas',icon:'📻',desc:LT?'Pirmoji programa':'Main radio station',url:'https://stream-live.lrt.lt/radijas/master.m3u8'},
+  {g:'Radio',name:'LRT Klasika',icon:'🎼',desc:LT?'Klasikinė muzika':'Classical music',url:'https://stream-live.lrt.lt/klasika/master.m3u8'},
+  {g:'Radio',name:'LRT Opus',icon:'🎧',desc:LT?'Alternatyva':'Alternative music',url:'https://stream-live.lrt.lt/opus/master.m3u8'},
+  {g:'Radio',name:'Power Hit Radio',icon:'⚡',desc:LT?'Populiari muzika':'Pop hits',url:'https://cdnlb.tvplayhome.lt/live/eds/PWR_LTU_Live/GO3_LIVE_HLS/PWR_LTU_Live.m3u8'}
+];
+const $=s=>document.querySelector(s);
+const video=$('#video'); let hls=null, current=-1;
+function setClock(){ $('#clock').textContent=new Date().toLocaleTimeString(LT?'lt-LT':undefined); }
+setClock(); setInterval(setClock,1000);
+
+function overlay(show,msg,spin){ const o=$('#overlay'); o.classList.toggle('hidden',!show); if(msg)$('#status').textContent=msg; $('#spin').style.display=spin?'block':'none'; }
+
+function play(i){
+  const ch=CHANNELS[i]; current=i;
+  $('#nowName').textContent=ch.name; $('#nowDesc').textContent=ch.desc; $('#nowIcon').textContent=ch.icon;
+  document.querySelectorAll('.ch').forEach((e,ix)=>e.classList.toggle('on',ix===i));
+  overlay(true,T.connecting(ch.name),true);
+  if(hls){ hls.destroy(); hls=null; }
+  video.removeAttribute('src'); video.load();
+  const onErr=()=>overlay(true,T.failed(ch.name),false);
+  if(window.Hls && Hls.isSupported()){
+    hls=new Hls({maxBufferLength:20});
+    hls.loadSource(ch.url); hls.attachMedia(video);
+    hls.on(Hls.Events.MANIFEST_PARSED,()=>{ overlay(false); video.play().catch(()=>{}); });
+    hls.on(Hls.Events.ERROR,(e,d)=>{ if(d.fatal) onErr(); });
+  } else if(video.canPlayType('application/vnd.apple.mpegurl')){
+    video.src=ch.url;
+    video.addEventListener('loadedmetadata',()=>{ overlay(false); video.play().catch(()=>{}); },{once:true});
+    video.addEventListener('error',onErr,{once:true});
+  } else { overlay(true,T.noHls,false); }
+}
+
+$('#status').textContent=T.pick; $('#chTitle').textContent='📺 '+T.channels; $('#note').textContent=T.note;
+function render(){
+  const c=$('#channels'); c.innerHTML=''; let lastG=null;
+  CHANNELS.forEach((ch,i)=>{
+    if(ch.g!==lastG){ lastG=ch.g; const h=document.createElement('div'); h.className='group'; h.textContent=T[ch.g]; c.appendChild(h); }
+    const b=document.createElement('button'); b.className='ch';
+    b.innerHTML=`<span class="ci">${ch.icon}</span><span class="cn"><b>${ch.name}</b><span>${ch.desc}</span></span><span class="dot"></span>`;
+    b.onclick=()=>play(i); c.appendChild(b);
+  });
+}
+render();
+</script>
+</body>
+</html>

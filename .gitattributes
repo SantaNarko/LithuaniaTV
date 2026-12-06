@@ -1,0 +1,4 @@
+# The old demo backend and tests are not part of the app
+backend/** linguist-detectable=false
+tests/** linguist-detectable=false
+backend_test.py linguist-detectable=false

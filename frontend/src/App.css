@@ -11,9 +11,18 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background: linear-gradient(135deg, #1e3a8a, #3730a3);
+  background: #0b0f17;
   min-height: 100vh;
 }
+
+.spin {
+  width: 34px; height: 34px;
+  border: 3px solid rgba(255,255,255,.2);
+  border-top-color: #ffb020;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 
 /* Video Player Enhancements */
 video {
