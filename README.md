@@ -1,34 +1,54 @@
 # Lithuania TV 🇱🇹
 
-Lietuvos televizijos ir radijo kanalų peržiūra naršyklėje. Kanalai (LRT ir kiti vieši srautai) groja per HLS (`hls.js`).
+Watch Lithuanian TV channels and listen to Lithuanian radio in your browser — no sign-up, no ads, no backend.
 
-## Kaip paleisti
+The app plays public live streams (HLS) with [hls.js](https://github.com/video-dev/hls.js). The interface is in English, or in Lithuanian if your browser language is Lithuanian.
 
-Reikia tik frontend'o — backend'o ir MongoDB **nebereikia** (kanalai įdėti tiesiai į `frontend/src/App.js`).
+## Channels
+
+| TV | Radio |
+|---|---|
+| LRT televizija | LRT Radijas |
+| LRT Plius | LRT Klasika |
+| LRT Lituanica | LRT Opus |
+| Delfi TV | Power Hit Radio |
+| Lietuvos Rytas TV | |
+| M-1 | |
+
+## Quick start
+
+**Easiest:** open [`standalone/index.html`](standalone/index.html) in any browser. It is a single file with everything inside.
+
+**React app:**
 
 ```bash
 cd frontend
-yarn install     # arba: npm install
-yarn start       # atsidarys http://localhost:3000
+yarn install      # or: npm install
+yarn start        # opens http://localhost:3000
 ```
 
-Paruošti statinei svetainei (pvz., GitHub Pages ar Nova Studio):
+Build a static website (GitHub Pages, Netlify, any web host):
 
 ```bash
 cd frontend
-yarn build       # rezultatas: frontend/build/
+yarn build        # output: frontend/build/
 ```
 
-## Kaip pridėti/keisti kanalus
+## Add or change channels
 
-Redaguok sąrašą `CHANNELS` faile `frontend/src/App.js` — kiekvienas kanalas turi `name`, `icon`, `desc` ir `url` (HLS `.m3u8` adresas).
+Edit the `CHANNELS` list in `frontend/src/App.js` (and in `standalone/index.html` if you use it). Each channel has a `name`, `icon`, `desc` and `url` (an HLS `.m3u8` address).
 
-## Pastabos
+## Good to know
 
-- Dalis kanalų gali neveikti dėl transliuotojų apribojimų: **geoblokas** (veikia tik iš Lietuvos), **CORS** arba **DRM**. Tai transliuotojų, ne šios programos apribojimai.
-- LRT srautai yra vieši ir nemokami. Komerciniai kanalai (LNK, TV3 ir pan.) dažnai su DRM/geoblokais ir gali negroti naršyklėje.
-- `hls.js` kraunamas iš CDN (`frontend/public/index.html`), tad reikia interneto.
+- Some channels may not play because of **broadcaster restrictions**: geo-blocking (Lithuania only), CORS or DRM. This is a limit set by the broadcaster, not by this app.
+- LRT streams are public and free. Commercial channels often use DRM or geo-blocking.
+- `hls.js` is loaded from a CDN, so an internet connection is needed.
+- `backend/` (FastAPI + MongoDB) is an old demo and is not needed to run the app.
 
-## Senas backend
+## Disclaimer
 
-`backend/` (FastAPI + MongoDB) paliktas tik kaip pavyzdys — aplikacijai jis nebūtinas.
+This is an unofficial, non-commercial project. It does not host or re-broadcast any video: it only links to streams that the broadcasters publish themselves. All channel names, logos and content belong to their respective owners (LRT, Delfi, Lietuvos rytas, M-1, Power Hit Radio and others).
+
+## License
+
+The code is released under the [MIT License](LICENSE).

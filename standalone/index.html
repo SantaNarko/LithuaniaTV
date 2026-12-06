@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="lt">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -69,7 +69,7 @@
           <video id="video" controls autoplay playsinline></video>
           <div class="overlay" id="overlay">
             <div class="spin" id="spin"></div>
-            <div class="st" id="status">Pasirink kanalą…</div>
+            <div class="st" id="status"></div>
           </div>
         </div>
       </div>
@@ -80,28 +80,32 @@
       </div>
     </div>
     <div class="list">
-      <h2>📺 Kanalai</h2>
+      <h2 id="chTitle">📺 Channels</h2>
       <div id="channels"></div>
-      <div class="note">Dalis kanalų gali neveikti dėl transliuotojų apribojimų (geoblokas, DRM). Geriausiai veikia iš Lietuvos. LRT — vieši, nemokami srautai.</div>
+      <div class="note" id="note"></div>
     </div>
   </div>
 </div>
 <script>
+// UI language: Lithuanian if the browser is set to Lithuanian, otherwise English.
+const LT=(navigator.language||'').toLowerCase().startsWith('lt');
+const T=LT?{pick:'Pasirink kanalą…',connecting:n=>'Jungiamasi prie '+n+'…',failed:n=>'Nepavyko paleisti „'+n+'“. Kanalas gali būti su geoblokais ar apribojimais. Pabandyk kitą.',noHls:'Tavo naršyklė nepalaiko HLS.',channels:'Kanalai',TV:'Televizija',Radio:'Radijas',note:'Dalis kanalų gali neveikti dėl transliuotojų apribojimų (geoblokas, DRM). Geriausiai veikia iš Lietuvos. LRT — vieši, nemokami srautai.'}
+:{pick:'Choose a channel…',connecting:n=>'Connecting to '+n+'…',failed:n=>'Could not play "'+n+'". The channel may be geo-blocked or restricted. Try another one.',noHls:'Your browser does not support HLS.',channels:'Channels',TV:'Television',Radio:'Radio',note:'Some channels may not work because of broadcaster restrictions (geo-blocking, DRM). Works best from Lithuania. LRT streams are public and free.'};
 const CHANNELS=[
-  {g:'Televizija',name:'LRT televizija',icon:'📺',desc:'Nacionalinis transliuotojas',url:'https://stream-syncwords.lrt.lt/out/v1/channel-group-lrt-portal-prod-01/channel-lrt-portal-prod-01/endpoint-lrt-portal-prod-01/index.m3u8'},
-  {g:'Televizija',name:'LRT Plius',icon:'🎭',desc:'Kultūra ir sportas',url:'https://stream-live.lrt.lt/plius/master.m3u8'},
-  {g:'Televizija',name:'LRT Lituanica',icon:'🌍',desc:'Lietuviams pasaulyje',url:'https://stream-live.lrt.lt/lituanica/master.m3u8'},
-  {g:'Televizija',name:'Delfi TV',icon:'📰',desc:'Naujienų portalas',url:'https://s1.dcdn.lt/live/televizija/playlist.m3u8'},
-  {g:'Televizija',name:'Lietuvos Rytas TV',icon:'🗞️',desc:'Žinios ir laidos',url:'https://live.lietuvosryto.tv/live/hls/eteris.m3u8'},
-  {g:'Televizija',name:'M-1',icon:'🎵',desc:'Muzikinis kanalas',url:'https://m-1.data.lt/m-1/smil:m-1.smil/playlist.m3u8'},
-  {g:'Radijas',name:'LRT Radijas',icon:'📻',desc:'Pirmoji programa',url:'https://stream-live.lrt.lt/radijas/master.m3u8'},
-  {g:'Radijas',name:'LRT Klasika',icon:'🎼',desc:'Klasikinė muzika',url:'https://stream-live.lrt.lt/klasika/master.m3u8'},
-  {g:'Radijas',name:'LRT Opus',icon:'🎧',desc:'Alternatyva',url:'https://stream-live.lrt.lt/opus/master.m3u8'},
-  {g:'Radijas',name:'Power Hit Radio',icon:'⚡',desc:'Populiari muzika',url:'https://cdnlb.tvplayhome.lt/live/eds/PWR_LTU_Live/GO3_LIVE_HLS/PWR_LTU_Live.m3u8'}
+  {g:'TV',name:'LRT televizija',icon:'📺',desc:LT?'Nacionalinis transliuotojas':'National broadcaster',url:'https://stream-syncwords.lrt.lt/out/v1/channel-group-lrt-portal-prod-01/channel-lrt-portal-prod-01/endpoint-lrt-portal-prod-01/index.m3u8'},
+  {g:'TV',name:'LRT Plius',icon:'🎭',desc:LT?'Kultūra ir sportas':'Culture and sport',url:'https://stream-live.lrt.lt/plius/master.m3u8'},
+  {g:'TV',name:'LRT Lituanica',icon:'🌍',desc:LT?'Lietuviams pasaulyje':'For Lithuanians abroad',url:'https://stream-live.lrt.lt/lituanica/master.m3u8'},
+  {g:'TV',name:'Delfi TV',icon:'📰',desc:LT?'Naujienų portalas':'News portal',url:'https://s1.dcdn.lt/live/televizija/playlist.m3u8'},
+  {g:'TV',name:'Lietuvos Rytas TV',icon:'🗞️',desc:LT?'Žinios ir laidos':'News and shows',url:'https://live.lietuvosryto.tv/live/hls/eteris.m3u8'},
+  {g:'TV',name:'M-1',icon:'🎵',desc:LT?'Muzikinis kanalas':'Music channel',url:'https://m-1.data.lt/m-1/smil:m-1.smil/playlist.m3u8'},
+  {g:'Radio',name:'LRT Radijas',icon:'📻',desc:LT?'Pirmoji programa':'Main radio station',url:'https://stream-live.lrt.lt/radijas/master.m3u8'},
+  {g:'Radio',name:'LRT Klasika',icon:'🎼',desc:LT?'Klasikinė muzika':'Classical music',url:'https://stream-live.lrt.lt/klasika/master.m3u8'},
+  {g:'Radio',name:'LRT Opus',icon:'🎧',desc:LT?'Alternatyva':'Alternative music',url:'https://stream-live.lrt.lt/opus/master.m3u8'},
+  {g:'Radio',name:'Power Hit Radio',icon:'⚡',desc:LT?'Populiari muzika':'Pop hits',url:'https://cdnlb.tvplayhome.lt/live/eds/PWR_LTU_Live/GO3_LIVE_HLS/PWR_LTU_Live.m3u8'}
 ];
 const $=s=>document.querySelector(s);
 const video=$('#video'); let hls=null, current=-1;
-function setClock(){ $('#clock').textContent=new Date().toLocaleTimeString('lt-LT'); }
+function setClock(){ $('#clock').textContent=new Date().toLocaleTimeString(LT?'lt-LT':undefined); }
 setClock(); setInterval(setClock,1000);
 
 function overlay(show,msg,spin){ const o=$('#overlay'); o.classList.toggle('hidden',!show); if(msg)$('#status').textContent=msg; $('#spin').style.display=spin?'block':'none'; }
@@ -110,10 +114,10 @@ function play(i){
   const ch=CHANNELS[i]; current=i;
   $('#nowName').textContent=ch.name; $('#nowDesc').textContent=ch.desc; $('#nowIcon').textContent=ch.icon;
   document.querySelectorAll('.ch').forEach((e,ix)=>e.classList.toggle('on',ix===i));
-  overlay(true,'Jungiamasi prie '+ch.name+'…',true);
+  overlay(true,T.connecting(ch.name),true);
   if(hls){ hls.destroy(); hls=null; }
   video.removeAttribute('src'); video.load();
-  const onErr=()=>overlay(true,'Nepavyko paleisti „'+ch.name+'“. Kanalas gali būti su geoblokais ar apribojimais. Pabandyk kitą.',false);
+  const onErr=()=>overlay(true,T.failed(ch.name),false);
   if(window.Hls && Hls.isSupported()){
     hls=new Hls({maxBufferLength:20});
     hls.loadSource(ch.url); hls.attachMedia(video);
@@ -123,13 +127,14 @@ function play(i){
     video.src=ch.url;
     video.addEventListener('loadedmetadata',()=>{ overlay(false); video.play().catch(()=>{}); },{once:true});
     video.addEventListener('error',onErr,{once:true});
-  } else { overlay(true,'Tavo naršyklė nepalaiko HLS.',false); }
+  } else { overlay(true,T.noHls,false); }
 }
 
+$('#status').textContent=T.pick; $('#chTitle').textContent='📺 '+T.channels; $('#note').textContent=T.note;
 function render(){
   const c=$('#channels'); c.innerHTML=''; let lastG=null;
   CHANNELS.forEach((ch,i)=>{
-    if(ch.g!==lastG){ lastG=ch.g; const h=document.createElement('div'); h.className='group'; h.textContent=ch.g; c.appendChild(h); }
+    if(ch.g!==lastG){ lastG=ch.g; const h=document.createElement('div'); h.className='group'; h.textContent=T[ch.g]; c.appendChild(h); }
     const b=document.createElement('button'); b.className='ch';
     b.innerHTML=`<span class="ci">${ch.icon}</span><span class="cn"><b>${ch.name}</b><span>${ch.desc}</span></span><span class="dot"></span>`;
     b.onclick=()=>play(i); c.appendChild(b);

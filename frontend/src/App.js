@@ -1,18 +1,31 @@
 import React, { useState, useEffect, useRef } from 'react';
 import './App.css';
 
-// Tikri, vieši Lietuvos kanalų srautai (HLS). Dalis gali būti su geoblokais/apribojimais.
+// Public Lithuanian TV and radio streams (HLS). Some may be geo-blocked or restricted by the broadcaster.
+// UI language: Lithuanian if the browser is set to Lithuanian, otherwise English.
+const LT = (navigator.language || '').toLowerCase().startsWith('lt');
+const T = LT ? {
+  pick: 'Pasirink kanalą…', connecting: (n) => 'Jungiamasi prie ' + n + '…',
+  failed: (n) => 'Nepavyko paleisti „' + n + '“. Kanalas gali būti su geoblokais ar apribojimais. Pabandyk kitą.',
+  noHls: 'Tavo naršyklė nepalaiko HLS.', channels: 'Kanalai', TV: 'Televizija', Radio: 'Radijas',
+  note: 'Dalis kanalų gali neveikti dėl transliuotojų apribojimų (geoblokas, DRM). Geriausiai veikia iš Lietuvos. LRT — vieši, nemokami srautai.',
+} : {
+  pick: 'Choose a channel…', connecting: (n) => 'Connecting to ' + n + '…',
+  failed: (n) => 'Could not play "' + n + '". The channel may be geo-blocked or restricted. Try another one.',
+  noHls: 'Your browser does not support HLS.', channels: 'Channels', TV: 'Television', Radio: 'Radio',
+  note: 'Some channels may not work because of broadcaster restrictions (geo-blocking, DRM). Works best from Lithuania. LRT streams are public and free.',
+};
 const CHANNELS = [
-  { g: 'Televizija', name: 'LRT televizija', icon: '📺', desc: 'Nacionalinis transliuotojas', url: 'https://stream-syncwords.lrt.lt/out/v1/channel-group-lrt-portal-prod-01/channel-lrt-portal-prod-01/endpoint-lrt-portal-prod-01/index.m3u8' },
-  { g: 'Televizija', name: 'LRT Plius', icon: '🎭', desc: 'Kultūra ir sportas', url: 'https://stream-live.lrt.lt/plius/master.m3u8' },
-  { g: 'Televizija', name: 'LRT Lituanica', icon: '🌍', desc: 'Lietuviams pasaulyje', url: 'https://stream-live.lrt.lt/lituanica/master.m3u8' },
-  { g: 'Televizija', name: 'Delfi TV', icon: '📰', desc: 'Naujienų portalas', url: 'https://s1.dcdn.lt/live/televizija/playlist.m3u8' },
-  { g: 'Televizija', name: 'Lietuvos Rytas TV', icon: '🗞️', desc: 'Žinios ir laidos', url: 'https://live.lietuvosryto.tv/live/hls/eteris.m3u8' },
-  { g: 'Televizija', name: 'M-1', icon: '🎵', desc: 'Muzikinis kanalas', url: 'https://m-1.data.lt/m-1/smil:m-1.smil/playlist.m3u8' },
-  { g: 'Radijas', name: 'LRT Radijas', icon: '📻', desc: 'Pirmoji programa', url: 'https://stream-live.lrt.lt/radijas/master.m3u8' },
-  { g: 'Radijas', name: 'LRT Klasika', icon: '🎼', desc: 'Klasikinė muzika', url: 'https://stream-live.lrt.lt/klasika/master.m3u8' },
-  { g: 'Radijas', name: 'LRT Opus', icon: '🎧', desc: 'Alternatyva', url: 'https://stream-live.lrt.lt/opus/master.m3u8' },
-  { g: 'Radijas', name: 'Power Hit Radio', icon: '⚡', desc: 'Populiari muzika', url: 'https://cdnlb.tvplayhome.lt/live/eds/PWR_LTU_Live/GO3_LIVE_HLS/PWR_LTU_Live.m3u8' },
+  { g: 'TV', name: 'LRT televizija', icon: '📺', desc: LT ? 'Nacionalinis transliuotojas' : 'National broadcaster', url: 'https://stream-syncwords.lrt.lt/out/v1/channel-group-lrt-portal-prod-01/channel-lrt-portal-prod-01/endpoint-lrt-portal-prod-01/index.m3u8' },
+  { g: 'TV', name: 'LRT Plius', icon: '🎭', desc: LT ? 'Kultūra ir sportas' : 'Culture and sport', url: 'https://stream-live.lrt.lt/plius/master.m3u8' },
+  { g: 'TV', name: 'LRT Lituanica', icon: '🌍', desc: LT ? 'Lietuviams pasaulyje' : 'For Lithuanians abroad', url: 'https://stream-live.lrt.lt/lituanica/master.m3u8' },
+  { g: 'TV', name: 'Delfi TV', icon: '📰', desc: LT ? 'Naujienų portalas' : 'News portal', url: 'https://s1.dcdn.lt/live/televizija/playlist.m3u8' },
+  { g: 'TV', name: 'Lietuvos Rytas TV', icon: '🗞️', desc: LT ? 'Žinios ir laidos' : 'News and shows', url: 'https://live.lietuvosryto.tv/live/hls/eteris.m3u8' },
+  { g: 'TV', name: 'M-1', icon: '🎵', desc: LT ? 'Muzikinis kanalas' : 'Music channel', url: 'https://m-1.data.lt/m-1/smil:m-1.smil/playlist.m3u8' },
+  { g: 'Radio', name: 'LRT Radijas', icon: '📻', desc: LT ? 'Pirmoji programa' : 'Main radio station', url: 'https://stream-live.lrt.lt/radijas/master.m3u8' },
+  { g: 'Radio', name: 'LRT Klasika', icon: '🎼', desc: LT ? 'Klasikinė muzika' : 'Classical music', url: 'https://stream-live.lrt.lt/klasika/master.m3u8' },
+  { g: 'Radio', name: 'LRT Opus', icon: '🎧', desc: LT ? 'Alternatyva' : 'Alternative music', url: 'https://stream-live.lrt.lt/opus/master.m3u8' },
+  { g: 'Radio', name: 'Power Hit Radio', icon: '⚡', desc: LT ? 'Populiari muzika' : 'Pop hits', url: 'https://cdnlb.tvplayhome.lt/live/eds/PWR_LTU_Live/GO3_LIVE_HLS/PWR_LTU_Live.m3u8' },
 ];
 
 const C = {
@@ -34,13 +47,13 @@ function App() {
   const videoRef = useRef(null);
   const hlsRef = useRef(null);
   const [current, setCurrent] = useState(-1);
-  const [status, setStatus] = useState('Pasirink kanalą…');
+  const [status, setStatus] = useState(T.pick);
   const [loading, setLoading] = useState(false);
   const [clock, setClock] = useState('');
   const [wide, setWide] = useState(window.innerWidth >= 860);
 
   useEffect(() => {
-    const t = setInterval(() => setClock(new Date().toLocaleTimeString('lt-LT')), 1000);
+    const t = setInterval(() => setClock(new Date().toLocaleTimeString(LT ? 'lt-LT' : undefined)), 1000);
     const r = () => setWide(window.innerWidth >= 860);
     window.addEventListener('resize', r);
     return () => { clearInterval(t); window.removeEventListener('resize', r); };
@@ -48,11 +61,11 @@ function App() {
 
   const play = (i) => {
     const ch = CHANNELS[i];
-    setCurrent(i); setLoading(true); setStatus('Jungiamasi prie ' + ch.name + '…');
+    setCurrent(i); setLoading(true); setStatus(T.connecting(ch.name));
     const video = videoRef.current;
     if (hlsRef.current) { hlsRef.current.destroy(); hlsRef.current = null; }
     video.removeAttribute('src'); video.load();
-    const onErr = () => { setLoading(false); setStatus('Nepavyko paleisti „' + ch.name + '“. Kanalas gali būti su geoblokais ar apribojimais. Pabandyk kitą.'); };
+    const onErr = () => { setLoading(false); setStatus(T.failed(ch.name)); };
     const Hls = window.Hls;
     if (Hls && Hls.isSupported()) {
       const hls = new Hls({ maxBufferLength: 20 });
@@ -64,7 +77,7 @@ function App() {
       video.src = ch.url;
       video.addEventListener('loadedmetadata', () => { setLoading(false); setStatus(''); video.play().catch(() => {}); }, { once: true });
       video.addEventListener('error', onErr, { once: true });
-    } else { setLoading(false); setStatus('Tavo naršyklė nepalaiko HLS.'); }
+    } else { setLoading(false); setStatus(T.noHls); }
   };
 
   const ch = current >= 0 ? CHANNELS[current] : null;
@@ -101,12 +114,12 @@ function App() {
             </div>
           </div>
           <div style={C.list}>
-            <h2 style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.3, color: '#90a0b5', fontWeight: 700, margin: '6px 6px 10px' }}>📺 Kanalai</h2>
+            <h2 style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.3, color: '#90a0b5', fontWeight: 700, margin: '6px 6px 10px' }}>📺 {T.channels}</h2>
             {CHANNELS.map((c, i) => {
               const head = c.g !== lastG ? (lastG = c.g) : null;
               return (
                 <React.Fragment key={i}>
-                  {head && <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: '#90a0b5', margin: '12px 6px 6px', fontWeight: 700 }}>{c.g}</div>}
+                  {head && <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: '#90a0b5', margin: '12px 6px 6px', fontWeight: 700 }}>{T[c.g]}</div>}
                   <button style={C.ch(i === current)} onClick={() => play(i)}>
                     <span style={C.ci}>{c.icon}</span>
                     <span style={{ flex: 1, minWidth: 0 }}>
@@ -119,7 +132,7 @@ function App() {
               );
             })}
             <div style={{ fontSize: 11.5, color: '#90a0b5', lineHeight: 1.5, marginTop: 10, padding: 10, background: 'rgba(255,176,32,.08)', borderRadius: 10 }}>
-              Dalis kanalų gali neveikti dėl transliuotojų apribojimų (geoblokas, DRM). Geriausiai veikia iš Lietuvos. LRT — vieši, nemokami srautai.
+              {T.note}
             </div>
           </div>
         </div>
