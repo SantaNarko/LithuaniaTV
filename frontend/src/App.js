@@ -16,15 +16,16 @@ const T = LT ? {
   note: 'Some channels may not work because of broadcaster restrictions (geo-blocking, DRM). Works best from Lithuania. LRT streams are public and free.',
 };
 const CHANNELS = [
-  { g: 'TV', name: 'LRT televizija', icon: '📺', desc: LT ? 'Nacionalinis transliuotojas' : 'National broadcaster', url: 'https://stream-syncwords.lrt.lt/out/v1/channel-group-lrt-portal-prod-01/channel-lrt-portal-prod-01/endpoint-lrt-portal-prod-01/index.m3u8' },
-  { g: 'TV', name: 'LRT Plius', icon: '🎭', desc: LT ? 'Kultūra ir sportas' : 'Culture and sport', url: 'https://stream-live.lrt.lt/plius/master.m3u8' },
-  { g: 'TV', name: 'LRT Lituanica', icon: '🌍', desc: LT ? 'Lietuviams pasaulyje' : 'For Lithuanians abroad', url: 'https://stream-live.lrt.lt/lituanica/master.m3u8' },
+  { g: 'TV', lrt: 'LTV1', name: 'LRT televizija', icon: '📺', desc: LT ? 'Nacionalinis transliuotojas' : 'National broadcaster', url: 'https://stream-syncwords.lrt.lt/out/v1/channel-group-lrt-portal-prod-01/channel-lrt-portal-prod-01/endpoint-lrt-portal-prod-01/index.m3u8' },
+  { g: 'TV', lrt: 'LTV2', name: 'LRT Plius', icon: '🎭', desc: LT ? 'Kultūra ir sportas' : 'Culture and sport', url: 'https://stream-live.lrt.lt/plius/master.m3u8' },
+  { g: 'TV', lrt: 'WORLD', name: 'LRT Lituanica', icon: '🌍', desc: LT ? 'Lietuviams pasaulyje' : 'For Lithuanians abroad', url: 'https://stream-live.lrt.lt/lituanica/master.m3u8' },
   { g: 'TV', name: 'Delfi TV', icon: '📰', desc: LT ? 'Naujienų portalas' : 'News portal', url: 'https://s1.dcdn.lt/live/televizija/playlist.m3u8' },
   { g: 'TV', name: 'Lietuvos Rytas TV', icon: '🗞️', desc: LT ? 'Žinios ir laidos' : 'News and shows', url: 'https://live.lietuvosryto.tv/live/hls/eteris.m3u8' },
   { g: 'TV', name: 'M-1', icon: '🎵', desc: LT ? 'Muzikinis kanalas' : 'Music channel', url: 'https://m-1.data.lt/m-1/smil:m-1.smil/playlist.m3u8' },
-  { g: 'Radio', name: 'LRT Radijas', icon: '📻', desc: LT ? 'Pirmoji programa' : 'Main radio station', url: 'https://stream-live.lrt.lt/radijas/master.m3u8' },
-  { g: 'Radio', name: 'LRT Klasika', icon: '🎼', desc: LT ? 'Klasikinė muzika' : 'Classical music', url: 'https://stream-live.lrt.lt/klasika/master.m3u8' },
-  { g: 'Radio', name: 'LRT Opus', icon: '🎧', desc: LT ? 'Alternatyva' : 'Alternative music', url: 'https://stream-live.lrt.lt/opus/master.m3u8' },
+  { g: 'Radio', lrt: 'LR', name: 'LRT Radijas', icon: '📻', desc: LT ? 'Pirmoji programa' : 'Main radio station', url: 'https://stream-live.lrt.lt/radijas/master.m3u8' },
+  { g: 'Radio', lrt: 'Klasika', name: 'LRT Klasika', icon: '🎼', desc: LT ? 'Klasikinė muzika' : 'Classical music', url: 'https://stream-live.lrt.lt/klasika/master.m3u8' },
+  { g: 'Radio', lrt: 'Opus', name: 'LRT Opus', icon: '🎧', desc: LT ? 'Alternatyva' : 'Alternative music', url: 'https://stream-live.lrt.lt/opus/master.m3u8' },
+  { g: 'Radio', name: '10 FM', icon: '🎙️', desc: LT ? 'Muzika, AI žinios ir orai' : 'Music, AI news and weather', mp3: true, url: 'https://desktop-vo10fn0.tailca3915.ts.net/stream' },
   { g: 'Radio', name: 'Power Hit Radio', icon: '⚡', desc: LT ? 'Populiari muzika' : 'Pop hits', url: 'https://cdnlb.tvplayhome.lt/live/eds/PWR_LTU_Live/GO3_LIVE_HLS/PWR_LTU_Live.m3u8' },
 ];
 
@@ -43,9 +44,21 @@ const C = {
   ci: { width: 40, height: 40, borderRadius: 10, background: '#111826', display: 'grid', placeItems: 'center', fontSize: 20, flexShrink: 0 },
 };
 
+const LRT_API = 'https://www.lrt.lt/servisai/stream_url/live/get_live_url.php?channel=';
+// LRT signs its links per viewer, so ask for a fresh one each time
+async function streamUrl(ch) {
+  if (!ch.lrt) return ch.url;
+  const r = await fetch(LRT_API + encodeURIComponent(ch.lrt), { cache: 'no-store' });
+  const j = await r.json();
+  const u = j && j.response && j.response.data && j.response.data.content;
+  if (!u) throw new Error('no url');
+  return u.trim();
+}
+
 function App() {
   const videoRef = useRef(null);
   const hlsRef = useRef(null);
+  const tokenRef = useRef(0);
   const [current, setCurrent] = useState(-1);
   const [status, setStatus] = useState(T.pick);
   const [loading, setLoading] = useState(false);
@@ -59,23 +72,33 @@ function App() {
     return () => { clearInterval(t); window.removeEventListener('resize', r); };
   }, []);
 
-  const play = (i) => {
+  const play = async (i) => {
     const ch = CHANNELS[i];
+    const my = ++tokenRef.current;
     setCurrent(i); setLoading(true); setStatus(T.connecting(ch.name));
     const video = videoRef.current;
     if (hlsRef.current) { hlsRef.current.destroy(); hlsRef.current = null; }
     video.removeAttribute('src'); video.load();
-    const onErr = () => { setLoading(false); setStatus(T.failed(ch.name)); };
+    const onErr = () => { if (my !== tokenRef.current) return; setLoading(false); setStatus(T.failed(ch.name)); };
+    const ok = () => { setLoading(false); setStatus(''); };
+    let url;
+    try { url = await streamUrl(ch); } catch (e) { onErr(); return; }
+    if (my !== tokenRef.current) return;
     const Hls = window.Hls;
-    if (Hls && Hls.isSupported()) {
+    if (ch.mp3) {
+      video.src = url;
+      video.addEventListener('playing', ok, { once: true });
+      video.addEventListener('error', onErr, { once: true });
+      video.play().catch(() => {});
+    } else if (Hls && Hls.isSupported()) {
       const hls = new Hls({ maxBufferLength: 20 });
       hlsRef.current = hls;
-      hls.loadSource(ch.url); hls.attachMedia(video);
-      hls.on(Hls.Events.MANIFEST_PARSED, () => { setLoading(false); setStatus(''); video.play().catch(() => {}); });
+      hls.loadSource(url); hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => { ok(); video.play().catch(() => {}); });
       hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) onErr(); });
     } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = ch.url;
-      video.addEventListener('loadedmetadata', () => { setLoading(false); setStatus(''); video.play().catch(() => {}); }, { once: true });
+      video.src = url;
+      video.addEventListener('loadedmetadata', () => { ok(); video.play().catch(() => {}); }, { once: true });
       video.addEventListener('error', onErr, { once: true });
     } else { setLoading(false); setStatus(T.noHls); }
   };

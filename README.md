@@ -17,7 +17,7 @@ The app plays public live streams (HLS) with [hls.js](https://github.com/video-d
 | LRT Plius | LRT Klasika |
 | LRT Lituanica | LRT Opus |
 | Delfi TV | Power Hit Radio |
-| Lietuvos Rytas TV | |
+| Lietuvos Rytas TV | 10 FM |
 | M-1 | |
 
 ## Quick start
@@ -41,12 +41,12 @@ yarn build        # output: frontend/build/
 
 ## Add or change channels
 
-Edit the `CHANNELS` list in `frontend/src/App.js` (and in `standalone/index.html` if you use it). Each channel has a `name`, `icon`, `desc` and `url` (an HLS `.m3u8` address).
+Edit the `CHANNELS` list in `frontend/src/App.js` (and in `standalone/index.html` if you use it). Each channel has a `name`, `icon`, `desc` and `url` (an HLS `.m3u8` address). Add `mp3: true` for a plain MP3/AAC radio stream. LRT channels use `lrt: 'LTV1'` (or `LTV2`, `WORLD`, `LR`, `Klasika`, `Opus`) instead of a fixed `url`: the app asks LRT's public service for a fresh stream link every time, because LRT TV links are signed and expire.
 
 ## Good to know
 
 - Some channels may not play because of **broadcaster restrictions**: geo-blocking (Lithuania only), CORS or DRM. This is a limit set by the broadcaster, not by this app.
-- LRT streams are public and free. Commercial channels often use DRM or geo-blocking.
+- LRT streams are public and free. LRT Plius may be limited to viewers in Lithuania. Commercial channels often use DRM or geo-blocking.
 - `hls.js` is loaded from a CDN, so an internet connection is needed.
 - `backend/` (FastAPI + MongoDB) is an old demo and is not needed to run the app.
 
