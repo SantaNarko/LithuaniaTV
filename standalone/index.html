@@ -50,6 +50,17 @@
   .ch .cn span{font-size:11.5px;color:var(--muted)}
   .ch .dot{width:8px;height:8px;border-radius:50%;background:var(--green);flex-shrink:0}
   .note{font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:10px;padding:10px;background:rgba(255,176,32,.08);border-radius:10px}
+  .ch .fav{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:16px;color:var(--muted);flex-shrink:0}
+  .ch .fav.on{color:var(--accent)} .ch .fav:hover{background:rgba(255,255,255,.08)}
+  .ch .rm{font-size:13px;color:var(--muted);width:24px;height:24px;border-radius:6px} .ch .rm:hover{background:rgba(255,255,255,.08);color:var(--txt)}
+  .tools{display:flex;gap:8px;margin-top:12px;padding:0 4px;flex-wrap:wrap}
+  .tool{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--border);font-size:13px;font-weight:600}
+  .tool:hover{background:rgba(255,255,255,.08)} .tool.on{border-color:rgba(255,176,32,.6);color:var(--accent)}
+  .addch{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+  .addch input{width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--border);background:var(--bg2);color:var(--txt);font:inherit;font-size:13px}
+  .addch button{padding:9px;border-radius:10px;background:rgba(255,176,32,.15);color:var(--accent);font-weight:700}
+  .keys{font-size:11px;color:var(--muted);margin:10px 6px 0;line-height:1.6}
+  .keys b{display:inline-block;min-width:18px;padding:0 5px;border:1px solid var(--border);border-radius:5px;text-align:center;color:var(--txt);font-weight:600}
   .group{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:12px 6px 6px;font-weight:700}
 </style>
 </head>
@@ -78,10 +89,22 @@
         <div class="nm"><b id="nowName">—</b><span id="nowDesc"></span></div>
         <span class="live"><span class="d"></span>LIVE</span>
       </div>
+      <div class="tools">
+        <button class="tool" id="pipBtn">⧉ <span id="pipLbl"></span></button>
+        <button class="tool" id="sleepBtn">🌙 <span id="sleepLbl"></span></button>
+        <button class="tool" id="fsBtn">⛶ <span id="fsLbl"></span></button>
+      </div>
     </div>
     <div class="list">
       <h2 id="chTitle">📺 Channels</h2>
       <div id="channels"></div>
+      <div class="addch">
+        <div class="group" id="addTitle" style="margin:12px 2px 2px"></div>
+        <input id="addName" maxlength="40">
+        <input id="addUrl" placeholder="https://…/playlist.m3u8">
+        <button id="addBtn"></button>
+      </div>
+      <div class="keys" id="keys"></div>
       <div class="note" id="note"></div>
     </div>
   </div>
@@ -89,8 +112,8 @@
 <script>
 // UI language: Lithuanian if the browser is set to Lithuanian, otherwise English.
 const LT=(navigator.language||'').toLowerCase().startsWith('lt');
-const T=LT?{pick:'Pasirink kanalą…',connecting:n=>'Jungiamasi prie '+n+'…',failed:n=>'Nepavyko paleisti „'+n+'“. Kanalas gali būti su geoblokais ar apribojimais. Pabandyk kitą.',noHls:'Tavo naršyklė nepalaiko HLS.',channels:'Kanalai',TV:'Televizija',Radio:'Radijas',note:'Dalis kanalų gali neveikti dėl transliuotojų apribojimų (geoblokas, DRM). Geriausiai veikia iš Lietuvos. LRT — vieši, nemokami srautai.'}
-:{pick:'Choose a channel…',connecting:n=>'Connecting to '+n+'…',failed:n=>'Could not play "'+n+'". The channel may be geo-blocked or restricted. Try another one.',noHls:'Your browser does not support HLS.',channels:'Channels',TV:'Television',Radio:'Radio',note:'Some channels may not work because of broadcaster restrictions (geo-blocking, DRM). Works best from Lithuania. LRT streams are public and free.'};
+const T=LT?{pick:'Pasirink kanalą…',connecting:n=>'Jungiamasi prie '+n+'…',failed:n=>'Nepavyko paleisti „'+n+'“. Kanalas gali būti su geoblokais ar apribojimais. Pabandyk kitą.',noHls:'Tavo naršyklė nepalaiko HLS.',channels:'Kanalai',TV:'Televizija',Radio:'Radijas',Fav:'Mėgstami',Mine:'Mano kanalai',pip:'Paveikslėlis paveikslėlyje',sleep:'Išjungti po…',sleepIn:m=>'Išsijungs po '+m+' min',sleepOff:'Laikmatis išjungtas',fs:'Visas ekranas',addTitle:'Pridėti savo kanalą',addName:'Pavadinimas',addBtn:'＋ Pridėti',addBad:'Įrašyk pavadinimą ir nuorodą (http…)',myDesc:'Mano kanalas',keys:'<b>↑</b> <b>↓</b> kanalas · <b>Tarpas</b> pauzė · <b>M</b> nutildyti · <b>F</b> visas ekranas · <b>P</b> PiP · <b>1–9</b> greitai',stopped:'Laikmatis išjungė transliaciją. Pasirink kanalą, kai norėsi vėl žiūrėti.',note:'Dalis kanalų gali neveikti dėl transliuotojų apribojimų (geoblokas, DRM). Geriausiai veikia iš Lietuvos. LRT — vieši, nemokami srautai.'}
+:{pick:'Choose a channel…',connecting:n=>'Connecting to '+n+'…',failed:n=>'Could not play "'+n+'". The channel may be geo-blocked or restricted. Try another one.',noHls:'Your browser does not support HLS.',channels:'Channels',TV:'Television',Radio:'Radio',Fav:'Favourites',Mine:'My channels',pip:'Picture in picture',sleep:'Sleep timer',sleepIn:m=>'Stops in '+m+' min',sleepOff:'Sleep timer off',fs:'Full screen',addTitle:'Add your own channel',addName:'Name',addBtn:'＋ Add',addBad:'Type a name and a link (http…)',myDesc:'My channel',keys:'<b>↑</b> <b>↓</b> channel · <b>Space</b> pause · <b>M</b> mute · <b>F</b> full screen · <b>P</b> PiP · <b>1–9</b> quick pick',stopped:'The sleep timer stopped playback. Pick a channel when you want to watch again.',note:'Some channels may not work because of broadcaster restrictions (geo-blocking, DRM). Works best from Lithuania. LRT streams are public and free.'};
 const CHANNELS=[
   {g:'TV',lrt:'LTV1',name:'LRT televizija',icon:'📺',desc:LT?'Nacionalinis transliuotojas':'National broadcaster',url:'https://stream-syncwords.lrt.lt/out/v1/channel-group-lrt-portal-prod-01/channel-lrt-portal-prod-01/endpoint-lrt-portal-prod-01/index.m3u8'},
   {g:'TV',lrt:'LTV2',name:'LRT Plius',icon:'🎭',desc:LT?'Kultūra ir sportas':'Culture and sport',url:'https://stream-live.lrt.lt/plius/master.m3u8'},
@@ -104,6 +127,14 @@ const CHANNELS=[
   {g:'Radio',name:'10 FM',icon:'🎙️',desc:LT?'Muzika, AI žinios ir orai':'Music, AI news and weather',mp3:true,url:'https://desktop-vo10fn0.tailca3915.ts.net/stream'},
   {g:'Radio',name:'Power Hit Radio',icon:'⚡',desc:LT?'Populiari muzika':'Pop hits',url:'https://cdnlb.tvplayhome.lt/live/eds/PWR_LTU_Live/GO3_LIVE_HLS/PWR_LTU_Live.m3u8'}
 ];
+// ---- saved settings: favourites, my channels, last channel, volume
+const LS='ltv_';
+const load=(k,d)=>{ try{ return JSON.parse(localStorage.getItem(LS+k))??d; }catch(e){ return d; } };
+const store=(k,v)=>{ try{ localStorage.setItem(LS+k,JSON.stringify(v)); }catch(e){} };
+let favs=new Set(load('favs',[]));
+let mine=load('mine',[]); // [{name,url}]
+function allChannels(){ return CHANNELS.concat(mine.map(m=>({g:'Mine',name:m.name,icon:'⭐',desc:T.myDesc,url:m.url,mp3:!/\.m3u8(\?|$)/i.test(m.url),mine:true}))); }
+let LIST=allChannels();
 const $=s=>document.querySelector(s);
 const video=$('#video'); let hls=null, current=-1;
 function setClock(){ $('#clock').textContent=new Date().toLocaleTimeString(LT?'lt-LT':undefined); }
@@ -121,9 +152,9 @@ async function streamUrl(ch){
 }
 let token=0;
 async function play(i){
-  const ch=CHANNELS[i]; current=i; const my=++token;
+  const ch=LIST[i]; if(!ch) return; current=i; const my=++token; store('last',ch.name);
   $('#nowName').textContent=ch.name; $('#nowDesc').textContent=ch.desc; $('#nowIcon').textContent=ch.icon;
-  document.querySelectorAll('.ch').forEach((e,ix)=>e.classList.toggle('on',ix===i));
+  render();
   overlay(true,T.connecting(ch.name),true);
   if(hls){ hls.destroy(); hls=null; }
   video.removeAttribute('src'); video.load();
@@ -148,16 +179,78 @@ async function play(i){
 }
 
 $('#status').textContent=T.pick; $('#chTitle').textContent='📺 '+T.channels; $('#note').textContent=T.note;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let order=[]; // channel indexes in the order shown (used by ↑ ↓ and 1–9)
 function render(){
-  const c=$('#channels'); c.innerHTML=''; let lastG=null;
-  CHANNELS.forEach((ch,i)=>{
-    if(ch.g!==lastG){ lastG=ch.g; const h=document.createElement('div'); h.className='group'; h.textContent=T[ch.g]; c.appendChild(h); }
-    const b=document.createElement('button'); b.className='ch';
-    b.innerHTML=`<span class="ci">${ch.icon}</span><span class="cn"><b>${ch.name}</b><span>${ch.desc}</span></span><span class="dot"></span>`;
-    b.onclick=()=>play(i); c.appendChild(b);
-  });
+  LIST=allChannels();
+  const c=$('#channels'); c.innerHTML='';
+  const groups=[['Fav',LIST.map((ch,i)=>i).filter(i=>favs.has(LIST[i].name))],['TV',[]],['Radio',[]],['Mine',[]]];
+  LIST.forEach((ch,i)=>{ const g=groups.find(x=>x[0]===ch.g); if(g) g[1].push(i); });
+  order=[];
+  for(const [g,idx] of groups){
+    if(!idx.length) continue;
+    const h=document.createElement('div'); h.className='group'; h.textContent=(g==='Fav'?'★ ':'')+T[g]; c.appendChild(h);
+    for(const i of idx){
+      const ch=LIST[i]; order.push(i);
+      const b=document.createElement('div'); b.className='ch'+(i===current?' on':''); b.setAttribute('role','button'); b.tabIndex=0;
+      b.innerHTML=`<span class="ci">${ch.icon}</span><span class="cn"><b>${esc(ch.name)}</b><span>${esc(ch.desc)}</span></span>`+
+        (ch.mine?`<button class="rm" title="✕">✕</button>`:'')+`<button class="fav ${favs.has(ch.name)?'on':''}" title="★">${favs.has(ch.name)?'★':'☆'}</button>`;
+      b.onclick=()=>play(i);
+      b.querySelector('.fav').onclick=e=>{ e.stopPropagation(); favs.has(ch.name)?favs.delete(ch.name):favs.add(ch.name); store('favs',[...favs]); render(); };
+      const rm=b.querySelector('.rm'); if(rm) rm.onclick=e=>{ e.stopPropagation(); mine=mine.filter(m=>m.name!==ch.name||m.url!==ch.url); store('mine',mine); render(); };
+      c.appendChild(b);
+    }
+  }
+  order=[...new Set(order)];
 }
+function markOn(){ document.querySelectorAll('.ch').forEach(e=>e.classList.remove('on')); render(); }
+
+// ---- my channels
+$('#addTitle').textContent=T.addTitle; $('#addName').placeholder=T.addName; $('#addBtn').textContent=T.addBtn;
+$('#addBtn').onclick=()=>{
+  const name=$('#addName').value.trim(), url=$('#addUrl').value.trim();
+  if(!name||!/^https?:\/\//i.test(url)){ $('#status').textContent=T.addBad; overlay(true,T.addBad,false); return; }
+  mine.push({name,url}); store('mine',mine); $('#addName').value=''; $('#addUrl').value=''; render();
+  play(LIST.findIndex(c=>c.mine&&c.name===name&&c.url===url));
+};
+
+// ---- picture in picture, full screen, sleep timer
+$('#pipLbl').textContent=T.pip; $('#fsLbl').textContent=T.fs; $('#sleepLbl').textContent=T.sleep;
+if(!document.pictureInPictureEnabled) $('#pipBtn').style.display='none';
+async function togglePip(){ try{ if(document.pictureInPictureElement) await document.exitPictureInPicture(); else await video.requestPictureInPicture(); }catch(e){} }
+function toggleFs(){ const el=$('.player-wrap'); if(document.fullscreenElement) document.exitFullscreen(); else (el.requestFullscreen||el.webkitRequestFullscreen).call(el); }
+$('#pipBtn').onclick=togglePip; $('#fsBtn').onclick=toggleFs;
+const SLEEP=[0,15,30,60,90]; let sleepIx=0, sleepTimer=null, sleepEnd=0;
+$('#sleepBtn').onclick=()=>{
+  sleepIx=(sleepIx+1)%SLEEP.length; clearInterval(sleepTimer);
+  const m=SLEEP[sleepIx];
+  if(!m){ $('#sleepLbl').textContent=T.sleep; $('#sleepBtn').classList.remove('on'); return; }
+  sleepEnd=Date.now()+m*60000; $('#sleepBtn').classList.add('on');
+  const tick=()=>{ const left=Math.ceil((sleepEnd-Date.now())/60000);
+    if(left<=0){ clearInterval(sleepTimer); sleepIx=0; $('#sleepBtn').classList.remove('on'); $('#sleepLbl').textContent=T.sleep;
+      if(hls){ hls.destroy(); hls=null; } video.pause(); video.removeAttribute('src'); video.load(); overlay(true,T.stopped,false); return; }
+    $('#sleepLbl').textContent=T.sleepIn(left); };
+  tick(); sleepTimer=setInterval(tick,15000);
+};
+
+// ---- volume memory and keyboard
+const vol=load('vol',null); if(typeof vol==='number') video.volume=vol; if(load('muted',false)) video.muted=true;
+video.addEventListener('volumechange',()=>{ store('vol',video.volume); store('muted',video.muted); });
+$('#keys').innerHTML=T.keys;
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey) return;
+  const k=e.key.toLowerCase(), pos=order.indexOf(current);
+  if(k==='arrowdown'||k==='arrowup'){ e.preventDefault(); const n=order.length; if(!n) return; const next=pos<0?0:(pos+(k==='arrowdown'?1:-1)+n)%n; play(order[next]); }
+  else if(k===' '){ e.preventDefault(); video.paused?video.play().catch(()=>{}):video.pause(); }
+  else if(k==='m'){ video.muted=!video.muted; }
+  else if(k==='f'){ toggleFs(); }
+  else if(k==='p'){ togglePip(); }
+  else if(/^[1-9]$/.test(k) && order[+k-1]!=null){ play(order[+k-1]); }
+});
+
 render();
+// start the channel you watched last time (browsers may need one click before sound)
+const last=load('last',null); const li=LIST.findIndex(c=>c.name===last); if(li>=0) play(li);
 </script>
 </body>
 </html>

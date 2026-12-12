@@ -20,6 +20,15 @@ The app plays public live streams (HLS) with [hls.js](https://github.com/video-d
 | Lietuvos Rytas TV | 10 FM |
 | M-1 | |
 
+## New in 1.1
+
+- ★ **Favourites** at the top of the list
+- **Add your own channel** (any .m3u8 or MP3 stream link)
+- **Picture in picture** and **full screen** buttons
+- **Sleep timer**: 15, 30, 60 or 90 minutes
+- **Keyboard**: ↑ ↓ change channel, Space pause, M mute, F full screen, P picture in picture, 1–9 quick pick
+- Remembers the last channel and your volume
+
 ## Quick start
 
 **Easiest:** open [`standalone/index.html`](standalone/index.html) in any browser. It is a single file with everything inside.
